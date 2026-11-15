@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.icns binary
+*.png binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+
+# Generated vendor code and license texts preserve upstream formatting.
+Sources/LocalMDApp/Resources/Renderer/** linguist-generated=true whitespace=-trailing-space
+Sources/LocalMDApp/Resources/Renderer/renderer.js -diff
