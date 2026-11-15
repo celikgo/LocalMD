@@ -16,7 +16,7 @@ LocalMD requires **macOS 14 Sonoma or newer**. Downloaded apps include everythin
 4. Drag **LocalMD.app** to **Applications**.
 5. Open LocalMD, then use **⌘O** for a file or **⇧⌘O** for a documentation folder. You can also choose LocalMD from a Markdown file's **Open With** menu.
 
-Version 0.x releases are prereleases. The initial 0.1.0 app is **ad-hoc signed, not Developer ID signed or notarized**. The release notes state the signing status of each published version.
+Version 0.x releases are prereleases. The initial 0.1.1 app is **ad-hoc signed, not Developer ID signed or notarized**. The release notes state the signing status of each published version.
 
 ## First launch and Gatekeeper
 
@@ -30,7 +30,7 @@ Each archive has a matching `.zip.sha256` asset. Download both into the same dir
 
 ```sh
 cd ~/Downloads
-shasum -a 256 -c LocalMD-0.1.0-arm64.zip.sha256
+shasum -a 256 -c LocalMD-0.1.1-arm64.zip.sha256
 ```
 
 Use your downloaded version and processor suffix. The result should end in `OK`. A checksum detects corruption or a mismatch with the published asset; it is not a substitute for trusting the repository or verifying an Apple developer signature.

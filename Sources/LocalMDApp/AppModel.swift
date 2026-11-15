@@ -207,17 +207,18 @@ final class AppModel: ObservableObject {
                 documents.removeAll { $0.isWelcome }
                 documents.append(OpenDocument(token: UUID().uuidString, file: file, allowedRoot: root, isWelcome: false))
             }
-            select(file.id)
+            select(file.id, reloadFromDisk: false)
         } catch { errorMessage = error.localizedDescription }
     }
 
-    func select(_ id: String) {
+    func select(_ id: String, reloadFromDisk: Bool = true) {
         guard selectedID != id else { return }
         selectedID = id
         headings = []
         resetMatches()
         fileWasReloaded = false
         watchSelected()
+        if reloadFromDisk { reload() }
     }
 
     func close(_ id: String) {
@@ -257,9 +258,10 @@ final class AppModel: ObservableObject {
     func watchSelected() {
         watcher = nil
         guard let current = selected, !current.isWelcome else { return }
+        let watchedID = current.id
         watcher = FileWatcher(url: current.file.url) { [weak self] in
             Task { @MainActor in
-                guard self?.selectedID == current.id else { return }
+                guard self?.selectedID == watchedID else { return }
                 self?.reload()
             }
         }

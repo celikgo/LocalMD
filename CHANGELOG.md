@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 — 2026-11-15
+
+- Refresh files when returning to a tab after changes were saved in another editor.
+- Add a regression test for editing a document while another tab is selected.
+
 ## 0.1.0 — Unreleased
 
 - Introduced the native macOS read-only Markdown reader.

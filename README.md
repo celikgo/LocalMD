@@ -10,7 +10,7 @@ LocalMD is an original MIT-licensed implementation inspired by [Markdown Live Pr
 
 Download a ZIP from [GitHub Releases](https://github.com/celikgo/LocalMD/releases): choose **arm64** for Apple Silicon or **x86_64** for Intel, unzip it, and move **LocalMD.app** to **Applications**. Requires **macOS 14+**. No Node.js or Xcode installation is needed to run the downloaded app.
 
-The initial **0.1.0 prerelease is ad-hoc signed and not notarized**. See the [installation guide](docs/INSTALLATION.md) for first-launch approval, checksums, and building from source. LocalMD does not check for updates automatically.
+The initial **0.1.1 prerelease is ad-hoc signed and not notarized**. See the [installation guide](docs/INSTALLATION.md) for first-launch approval, checksums, and building from source. LocalMD does not check for updates automatically.
 
 ## What it does
 

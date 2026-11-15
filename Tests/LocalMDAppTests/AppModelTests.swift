@@ -125,6 +125,26 @@ final class AppModelTests: XCTestCase {
     }
 
     @MainActor
+    func testSelectingBackgroundTabReloadsChangesMadeWhileAnotherTabWasActive() async throws {
+        let fixture = try TestWorkspace()
+        defer { fixture.remove() }
+        let first = try fixture.write("first.md", "# First version\n")
+        let second = try fixture.write("second.md", "# Active document\n")
+        let model = AppModel()
+        await model.openFile(first)
+        let firstID = try XCTUnwrap(model.selectedID)
+        await model.openFile(second)
+        XCTAssertEqual(model.selected?.file.url, second)
+        try "# Updated in the editor\n".write(to: first, atomically: true, encoding: .utf8)
+        model.select(firstID)
+        try await eventually { model.selected?.file.content == "# Updated in the editor\n" }
+        XCTAssertEqual(model.selectedID, firstID)
+        XCTAssertEqual(model.documents.count, 2)
+        XCTAssertNil(model.errorMessage)
+        for id in model.documents.map(\.id) { model.close(id) }
+    }
+
+    @MainActor
     func testSymlinkReplacementCannotExposeContentOutsideOpenedFolder() async throws {
         let fixture = try TestWorkspace()
         defer { fixture.remove() }
