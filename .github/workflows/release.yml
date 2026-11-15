@@ -1,0 +1,168 @@
+name: Release macOS app
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Existing version tag to publish (for example v0.1.0)"
+        required: true
+        default: v0.1.0
+        type: string
+      prerelease:
+        description: "Publish as a prerelease"
+        default: true
+        type: boolean
+      sign_and_notarize:
+        description: "Use configured Apple signing and notarization secrets"
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      notarize: ${{ steps.version.outputs.notarize }}
+    steps:
+      - name: Validate release request
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_NOTARIZE: ${{ inputs.sign_and_notarize }}
+          SIGN_RELEASES: ${{ vars.LOCALMD_SIGN_RELEASES }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then TAG="$INPUT_VERSION"; fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || {
+            echo "Expected a version tag such as v0.1.0 or v0.2.0-rc.1" >&2
+            exit 1
+          }
+          PRERELEASE=false
+          if [[ "$TAG" == v0.* || "$TAG" == *-* || "$INPUT_PRERELEASE" == "true" ]]; then PRERELEASE=true; fi
+          NOTARIZE=false
+          if [[ "$SIGN_RELEASES" == "true" || "$INPUT_NOTARIZE" == "true" ]]; then NOTARIZE=true; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "notarize=$NOTARIZE" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Test and build (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      BUILD_ARCH: ${{ matrix.arch }}
+      PACKAGE_ARCH: ${{ matrix.arch }}
+      CONFIGURATION: release
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - name: Verify bundle version matches tag
+        shell: bash
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          EXPECTED="${VERSION%%-*}"
+          ACTUAL="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)"
+          [[ "$ACTUAL" == "$EXPECTED" ]] || { echo "Bundle version $ACTUAL differs from tag $RELEASE_TAG" >&2; exit 1; }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install renderer build dependencies
+        run: npm ci
+      - name: Run all checks and assemble app
+        run: bash scripts/check.sh
+      - name: Verify renderer source and generated assets agree
+        run: git diff --exit-code -- Sources/LocalMDApp/Resources/Renderer
+      - name: Developer ID sign and notarize
+        if: needs.prepare.outputs.notarize == 'true'
+        env:
+          MACOS_SIGNING_CERTIFICATE_P12: ${{ secrets.MACOS_SIGNING_CERTIFICATE_P12 }}
+          MACOS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_SIGNING_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash scripts/sign-and-notarize.sh
+      - name: Package app and checksum
+        run: bash scripts/package-zip.sh
+      - name: Upload verified release inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ matrix.arch }}
+          path: |
+            dist/LocalMD-*.zip
+            dist/LocalMD-*.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish verified release
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify both architecture archives
+        working-directory: release-assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find . -maxdepth 1 -name '*.zip' | wc -l | tr -d ' ')" = 2
+          test "$(find . -maxdepth 1 -name '*.sha256' | wc -l | tr -d ' ')" = 2
+          sha256sum --check --strict ./*.sha256
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          NOTARIZED: ${{ needs.prepare.outputs.notarize }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          NOTES="$RUNNER_TEMP/localmd-release.md"
+          cat docs/releases/TEMPLATE.md > "$NOTES"
+          if [[ "$NOTARIZED" == "true" ]]; then
+            printf '\nThese archives were Developer ID signed, accepted by Apple notarization, and stapled by this workflow.\n' >> "$NOTES"
+          else
+            printf '\nThese archives are ad-hoc signed, **not Developer ID signed or notarized**. macOS may require an explicit first-launch approval.\n' >> "$NOTES"
+          fi
+          FLAGS=(--verify-tag --title "LocalMD $RELEASE_TAG" --notes-file "$NOTES")
+          if [[ "$PRERELEASE" == "true" ]]; then FLAGS+=(--prerelease --latest=false); fi
+          # An existing release is left untouched: retry by deleting only a failed
+          # draft manually, or publish a new tag. Published assets are immutable.
+          gh release create "$RELEASE_TAG" release-assets/*.zip release-assets/*.sha256 "${FLAGS[@]}"

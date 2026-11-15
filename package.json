@@ -1,0 +1,27 @@
+{
+  "name": "localmd-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Build-time tooling for the fully offline LocalMD desktop renderer",
+  "scripts": {
+    "build": "node Renderer/build.mjs",
+    "test": "node --test Renderer/tests/*.test.mjs",
+    "check": "npm test && npm run build"
+  },
+  "dependencies": {
+    "dompurify": "3.4.18",
+    "highlight.js": "11.12.0",
+    "katex": "0.19.1",
+    "markdown-it": "15.0.3",
+    "markdown-it-footnote": "4.0.0",
+    "markdown-it-task-lists": "2.1.1",
+    "mermaid": "12.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jsdom": "31.0.1"
+  },
+  "engines": { "node": ">=22" },
+  "license": "MIT"
+}

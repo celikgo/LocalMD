@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible LocalMD problem.
+body:
+  - type: markdown
+    attributes:
+      value: "Please use synthetic documents and remove private filenames, customer data, and credentials. Report security issues through SECURITY.md."
+  - type: input
+    id: version
+    attributes:
+      label: LocalMD version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: macOS version and processor
+      placeholder: macOS 15.2, Apple M3 (arm64)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal synthetic Markdown example when useful.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
