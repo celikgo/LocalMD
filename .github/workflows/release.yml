@@ -89,7 +89,7 @@ jobs:
           EXPECTED="${VERSION%%-*}"
           ACTUAL="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)"
           [[ "$ACTUAL" == "$EXPECTED" ]] || { echo "Bundle version $ACTUAL differs from tag $RELEASE_TAG" >&2; exit 1; }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
